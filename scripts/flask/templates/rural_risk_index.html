@@ -29,7 +29,20 @@
 
     <div class="quick-actions-bar">
       <button class="btn-action-sm" id="btn_reset_weights" type="button" title="Reset all 13 indicator weights equally">↺ Reset Weights (~7.7% each)</button>
+      <button class="btn-action-sm" type="button" data-stat-layer="Statistical_PCA">PCA</button>
+      <button class="btn-action-sm" type="button" data-stat-layer="Statistical_FACTOR">One-factor analysis</button>
+      <button class="btn-action-sm" type="button" data-weight-preset="CRITIC">CRITIC</button>
+      <button class="btn-action-sm" type="button" data-weight-preset="Equal domains">Equal domains</button>
     </div>
+
+    <p class="muted" style="font-size:.75rem;">Weights were fitted across Greater Lincolnshire, Nottinghamshire and Derbyshire. PCA and factor maps show precomputed signed scores on the combined-area scale. Missing inputs use the complete-case median and are marked as estimated. Their negative coefficients cannot be entered in the sliders. CRITIC and equal domains update the sliders and recalculate for the selected area.</p>
+
+
+    <details class="control">
+      <summary><strong>PCA and factor coefficients</strong></summary>
+      <p class="muted" style="font-size:.75rem;">Signed coefficients, fitted across the expanded area. Negative values contribute in the opposite direction.</p>
+      <table style="width:100%;font-size:.75rem;"><thead><tr><th>Component</th><th>PCA</th><th>Factor</th></tr></thead><tbody><tr><td>Rural isolation</td><td>-5.1%</td><td>-0.9%</td></tr><tr><td>GP public transport</td><td>-20.9%</td><td>-3.9%</td></tr><tr><td>GP car</td><td>-13.7%</td><td>-2.4%</td></tr><tr><td>No car</td><td>19.6%</td><td>31.5%</td></tr><tr><td>Deprivation</td><td>10.5%</td><td>7.9%</td></tr><tr><td>LSOAC</td><td>6.9%</td><td>1.2%</td></tr><tr><td>Household vulnerability</td><td>-5.6%</td><td>-1.4%</td></tr><tr><td>Fuel poverty</td><td>16.7%</td><td>7.0%</td></tr><tr><td>Off gas grid</td><td>-1.8%</td><td>0.2%</td></tr><tr><td>Housing tenure</td><td>15.2%</td><td>35.2%</td></tr><tr><td>Overcrowding</td><td>23.3%</td><td>8.1%</td></tr><tr><td>DLA</td><td>12.0%</td><td>2.3%</td></tr><tr><td>PIP</td><td>43.1%</td><td>15.0%</td></tr></tbody></table>
+    </details>
 
     <details class="control">
       <summary><strong>Method Summary</strong></summary>
@@ -322,6 +335,8 @@
   function getRuralLayerLabel() {
     return ({
       "Rural_Risk_Index": "Rural Risk Index",
+      "Statistical_PCA": "PCA comparison (signed score)",
+      "Statistical_FACTOR": "One-factor comparison (signed score)",
       "Rural_Isolation": "Rural Isolation Score",
       "GP_PT_Travel_Time": "GP Travel Time (PT / Walk, min)",
       "GP_Car_Travel_Time": "GP Travel Time (Car, min)",
@@ -361,7 +376,9 @@
     const value = getActiveLayerScores()[code];
     const safeName = String(name || "Unknown LSOA").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[char]));
     const safeCode = String(code || "Unknown").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[char]));
-    return `<div class="lsoa-tooltip-content"><div style="font-weight:700;">${safeName}</div><div style="color:#5d717d; font-size:0.75rem;">${safeCode}</div><div style="margin-top:4px;"><strong>${getRuralLayerLabel()}:</strong> ${formatRuralTooltipValue(value)}</div></div>`;
+    const missing = currentLayerKey.startsWith("Statistical_") ? ruralLayerScores.Statistical_missing_inputs?.[code] : null;
+    const estimate = missing ? `<div>Estimated: median used for ${String(missing).replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[char]))}</div>` : "";
+    return `<div class="lsoa-tooltip-content"><div style="font-weight:700;">${safeName}</div><div style="color:#5d717d; font-size:0.75rem;">${safeCode}</div><div style="margin-top:4px;"><strong>${getRuralLayerLabel()}:</strong> ${formatRuralTooltipValue(value)}</div>${estimate}</div>`;
   }
 
   function getScaleForLayer(layerKey) {
@@ -519,6 +536,8 @@
 
     const layerLabels = {
       "Rural_Risk_Index": "Rural Risk Index",
+      "Statistical_PCA": "PCA comparison (signed score)",
+      "Statistical_FACTOR": "One-factor comparison (signed score)",
       "Rural_Isolation": "Rural Isolation Score",
       "GP_PT_Travel_Time": "GP Travel Time (PT / Walk, min)",
       "GP_Car_Travel_Time": "GP Travel Time (Car, min)",
@@ -572,9 +591,11 @@
       const name = layer.feature?.properties?.NAME || "";
       const detail = lsoaDetails[code] || {};
 
+      const estimatedInputs = currentLayerKey.startsWith("Statistical_") ? ruralLayerScores.Statistical_missing_inputs?.[code] : null;
       let popupHtml =
         `<strong>LSOA:</strong> ${code}<br>` +
         `<strong>LSOA Name:</strong> ${detail.lsoa_name || name || "N/A"}<br>` +
+        (estimatedInputs ? `<strong>Comparison score:</strong> ${formatRuralTooltipValue(getActiveLayerScores()[code])} (estimated: median used for ${String(estimatedInputs).replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[char]))})<br>` : "") +
         `<strong>Rural Risk Index:</strong> ${detail.rural_risk_index !== null && detail.rural_risk_index !== undefined ? detail.rural_risk_index.toFixed(4) : "N/A"}<br>` +
         `<strong>Rural / Urban Classification:</strong> ${detail.ruc21nm || "N/A"}` +
         `<details class="map-popup-details"><summary>Rural access and transport inputs</summary><div>` +
@@ -661,6 +682,8 @@
       container.innerHTML = `
         <div style="font-weight:700; margin-bottom:6px;">Map Layers</div>
         <label style="display:block; margin-bottom:4px;"><input type="radio" name="map_metric" value="Rural_Risk_Index" checked> Rural Risk Index</label>
+        <label style="display:block; margin-bottom:4px;"><input type="radio" name="map_metric" value="Statistical_PCA"> PCA comparison (signed score)</label>
+        <label style="display:block; margin-bottom:4px;"><input type="radio" name="map_metric" value="Statistical_FACTOR"> One-factor comparison (signed score)</label>
         <label style="display:block; margin-bottom:4px;"><input type="radio" name="map_metric" value="Rural_Isolation"> Rural Isolation Score</label>
         <label style="display:block; margin-bottom:4px;"><input type="radio" name="map_metric" value="GP_PT_Travel_Time"> GP Travel Time (PT / Walk)</label>
         <label style="display:block; margin-bottom:4px;"><input type="radio" name="map_metric" value="GP_Car_Travel_Time"> GP Travel Time (Car)</label>
@@ -838,6 +861,10 @@
 
   let debounceTimer = null;
   function onSliderChange(e) {
+    if (currentLayerKey.startsWith("Statistical_")) {
+      currentLayerKey = "Rural_Risk_Index";
+      document.querySelector('input[name="map_metric"][value="Rural_Risk_Index"]').checked = true;
+    }
     rebalanceWeights(e.target.id);
     updateWeightsSummary();
 
@@ -875,17 +902,39 @@
     });
   }
 
+  const comparisonPresets = {"CRITIC": [15.6, 5.0, 7.0, 7.4, 11.3, 7.1, 8.5, 6.3, 8.5, 8.9, 5.2, 6.6, 2.6], "Equal domains": [12.5, 4.2, 4.2, 4.2, 12.5, 12.5, 12.5, 6.2, 6.2, 6.2, 6.2, 6.2, 6.2]};
+  function setupComparisonPresets() {
+    document.querySelectorAll("[data-stat-layer]").forEach(button => {
+      button.addEventListener("click", () => {
+        currentLayerKey = button.dataset.statLayer;
+        document.querySelector(`input[name="map_metric"][value="${currentLayerKey}"]`).checked = true;
+        applyActiveLayerStyle();
+      });
+    });
+    document.querySelectorAll("[data-weight-preset]").forEach(button => {
+      button.addEventListener("click", async () => {
+        currentLayerKey = "Rural_Risk_Index";
+        document.querySelector('input[name="map_metric"][value="Rural_Risk_Index"]').checked = true;
+        comparisonPresets[button.dataset.weightPreset].forEach((value, index) => {
+          document.getElementById(sliderIds[index]).value = value;
+        });
+        updateWeightsSummary(); await recalculateRuralRisk();
+      });
+    });
+  }
+
   function setupResetWeights() {
+    setupComparisonPresets();
     const btn = document.getElementById("btn_reset_weights");
     if (btn) {
       btn.addEventListener("click", async () => {
+        currentLayerKey = "Rural_Risk_Index";
+        document.querySelector('input[name="map_metric"][value="Rural_Risk_Index"]').checked = true;
         const equalVal = (100.0 / sliderIds.length).toFixed(1);
         for (const id of sliderIds) {
           const el = document.getElementById(id);
           if (el) el.value = equalVal;
         }
-        const lastEl = document.getElementById(sliderIds[sliderIds.length - 1]);
-        if (lastEl) lastEl.value = (100.0 - (Number(equalVal) * (sliderIds.length - 1))).toFixed(1);
         updateWeightsSummary();
         await recalculateRuralRisk();
       });

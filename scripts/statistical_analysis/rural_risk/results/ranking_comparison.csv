@@ -1,0 +1,6 @@
+index,method,all_lsoas,complete_cases,negative_coefficients,rank_correlation_with_equal,top_count,top_overlap_with_equal
+rural_risk,equal,1980,1922,0,1.0,193,193
+rural_risk,pca,1980,1922,5,0.6353174555284112,193,96
+rural_risk,factor,1980,1922,4,0.7307801226121614,193,98
+rural_risk,critic,1980,1922,0,0.9797676525233238,193,137
+rural_risk,domains,1980,1922,0,0.9804645608073942,193,150

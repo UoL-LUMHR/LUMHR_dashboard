@@ -1,0 +1,31 @@
+scope,method,lsoas,top_count,top_overlap,rank_correlation
+All areas,Equal,1980,198,198,1.0
+All areas,PCA,1980,198,172,0.9831330959069742
+All areas,Factor analysis,1980,198,142,0.9151254108203133
+All areas,CRITIC,1980,198,186,0.9928965934643929
+All areas,Equal domains,1980,198,171,0.9816195254770257
+Derbyshire,Equal,651,66,66,1.0
+Derbyshire,PCA,651,66,60,0.9828333075987935
+Derbyshire,Factor analysis,651,66,47,0.9222163310665191
+Derbyshire,CRITIC,651,66,61,0.9931844644569757
+Derbyshire,Equal domains,651,66,58,0.9832767390930859
+Lincolnshire,Equal,435,44,44,1.0
+Lincolnshire,PCA,435,44,38,0.9847878157906631
+Lincolnshire,Factor analysis,435,44,36,0.9130791894882475
+Lincolnshire,CRITIC,435,44,41,0.9943955494455029
+Lincolnshire,Equal domains,435,44,40,0.981667121032981
+North East Lincolnshire,Equal,107,11,11,1.0
+North East Lincolnshire,PCA,107,11,9,0.9888418660240208
+North East Lincolnshire,Factor analysis,107,11,8,0.9348341464370383
+North East Lincolnshire,CRITIC,107,11,10,0.9928779952585278
+North East Lincolnshire,Equal domains,107,11,9,0.9873626050667137
+North Lincolnshire,Equal,103,11,11,1.0
+North Lincolnshire,PCA,103,11,10,0.9648662302859904
+North Lincolnshire,Factor analysis,103,11,10,0.8652088916223698
+North Lincolnshire,CRITIC,103,11,10,0.9856455651715504
+North Lincolnshire,Equal domains,103,11,10,0.9667332952598516
+Nottinghamshire,Equal,684,69,69,0.9999999999999999
+Nottinghamshire,PCA,684,69,62,0.9887788745463384
+Nottinghamshire,Factor analysis,684,69,47,0.9437099926184208
+Nottinghamshire,CRITIC,684,69,65,0.9943957370207854
+Nottinghamshire,Equal domains,684,69,59,0.9881578994241542

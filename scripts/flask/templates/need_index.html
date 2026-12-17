@@ -16,7 +16,13 @@
 
     <div class="quick-actions-bar">
       <button class="btn-action-sm" id="btn_reset_weights" type="button" title="Reset all indicator weights equally">↺ Reset Weights (Equal)</button>
+      <button class="btn-action-sm" type="button" data-weight-preset="PCA">PCA</button>
+      <button class="btn-action-sm" type="button" data-weight-preset="Maximum likelihood factor analysis">Maximum likelihood factor analysis</button>
+      <button class="btn-action-sm" type="button" data-weight-preset="CRITIC">CRITIC</button>
+      <button class="btn-action-sm" type="button" data-weight-preset="Equal domains">Equal domains</button>
     </div>
+
+    <p class="muted" style="font-size:.75rem;">PCA, factor and CRITIC weights were fitted across Greater Lincolnshire, Nottinghamshire and Derbyshire. Equal domains use exploratory groupings. Presets apply to the selected map area; values are rounded to 0.1.</p>
 
     <details class="control">
       <summary><strong>Method Summary</strong></summary>
@@ -780,7 +786,20 @@
     });
   }
 
+  const comparisonPresets = {"PCA": [10.7, 10.2, 11.4, 21.4, 13.7, 32.5], "Maximum likelihood factor analysis": [4.4, 3.7, 3.9, 57.5, 8.6, 21.7], "CRITIC": [21.1, 21.9, 19.6, 11.2, 18.5, 7.8], "Equal domains": [11.1, 11.1, 11.1, 33.3, 16.7, 16.7]};
+  function setupComparisonPresets() {
+    document.querySelectorAll("[data-weight-preset]").forEach(button => {
+      button.addEventListener("click", async () => {
+        comparisonPresets[button.dataset.weightPreset].forEach((value, index) => {
+          document.getElementById(sliderIds[index]).value = value;
+        });
+        updateWeightText(); await updateMap();
+      });
+    });
+  }
+
   function setupResetWeights() {
+    setupComparisonPresets();
     const btn = document.getElementById("btn_reset_weights");
     if (btn) {
       btn.addEventListener("click", async () => {

@@ -1,0 +1,16 @@
+year,dla_pip_source,qof_dep_source,qof_public_source_year,qof_public_source,rows
+2011,PLDR,PLDR,,,32844
+2012,PLDR,PLDR,,,32844
+2013,PLDR,PLDR,,,32844
+2014,PLDR,PLDR,,,32844
+2015,PLDR,PLDR,,,32844
+2016,PLDR,PLDR,,,32844
+2017,PLDR,PLDR,,,32844
+2018,PLDR,PLDR,,,32806
+2019,PLDR,PLDR,,,32836
+2020,PLDR,PLDR,,,32844
+2021,PLDR,PLDR,,,32844
+2022,PLDR,PLDR,2021.0,QOF_practice_LSOA,32844
+2023,DWP_August,QOF_practice_LSOA,2022.0,QOF_practice_LSOA,32392
+2024,DWP_August,QOF_practice_LSOA_carry_forward,2022.0,QOF_practice_LSOA_carry_forward,32520
+2025,DWP_August,QOF_practice_LSOA,2024.0,QOF_practice_LSOA,32555

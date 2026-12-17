@@ -1,0 +1,6 @@
+index,method,all_lsoas,complete_cases,negative_coefficients,rank_correlation_with_equal,top_count,top_overlap_with_equal
+access,equal,1980,1980,0,1.0,198,198
+access,pca,1980,1980,6,0.389945251939299,198,113
+access,factor,1980,1980,5,0.4443450719576185,198,114
+access,critic,1980,1980,0,0.974931314775652,198,175
+access,domains,1980,1980,0,0.8174260370390407,198,152

@@ -1089,6 +1089,26 @@ def _get_area_lsoa_metrics(scope: str) -> pd.DataFrame:
     return metrics
 
 
+@lru_cache(maxsize=1)
+def _expanded_index_comparison_scores():
+    path = DATASETS_DIR / "expanded_index_comparison_scores.csv"
+    if not path.exists():
+        return pd.DataFrame(columns=["LSOA_CODE", "access_pca", "access_factor", "rural_risk_pca", "rural_risk_factor"])
+    return pd.read_csv(path, dtype={"LSOA_CODE": str})
+
+
+def _add_expanded_comparison_layers(layers, scored, index_name):
+    comparison = _expanded_index_comparison_scores()
+    comparison = comparison[comparison["LSOA_CODE"].isin(scored["LSOA_CODE"])]
+    for method in ("pca", "factor"):
+        column = f"{index_name}_{method}"
+        layers[f"Statistical_{method.upper()}"] = _scores_to_dict(comparison, column)
+    missing_column = f"{index_name}_missing_inputs"
+    if missing_column in comparison.columns:
+        missing = comparison.dropna(subset=["LSOA_CODE", missing_column])
+        layers["Statistical_missing_inputs"] = dict(zip(missing["LSOA_CODE"].astype(str), missing[missing_column].astype(str)))
+
+
 @app.get("/api/access_scores")
 def access_scores_api():
     scope = str(request.args.get("scope", "lincolnshire") or "lincolnshire").strip().lower()
@@ -1150,6 +1170,8 @@ def access_scores_api():
         "Pct_65plus": _scores_to_dict(scored, "Pct_65plus"),
         "GP_Registration_Rate_Pct": _scores_to_dict(scored, "GP_Registration_Rate_Pct"),
     }
+
+    _add_expanded_comparison_layers(layers, scored, "access")
 
     lsoa_name_col = _get_lsoa_name_column(scored)
 
@@ -1857,6 +1879,8 @@ def rural_risk_scores_api():
         "DWP_DLA_Rate_Pct": _scores_to_dict(scored, "dwp_dla_rate_pct"),
         "DWP_PIP_Rate_Pct": _scores_to_dict(scored, "dwp_pip_rate_pct"),
     }
+
+    _add_expanded_comparison_layers(layers, scored, "rural_risk")
 
     lsoa_name_col = _get_lsoa_name_column(scored)
     lsoa_details: dict[str, dict[str, object]] = {}
@@ -2802,6 +2826,48 @@ def public_samhi3_api():
     })
 
 
+_PUBLIC_SAMHI3_WEIGHT_COMPARISONS = None
+_PUBLIC_SAMHI3_WINDOW_WEIGHTS = None
+
+
+@app.get("/api/public_samhi3/weight_comparison")
+def public_samhi3_weight_comparison():
+    global _PUBLIC_SAMHI3_WEIGHT_COMPARISONS, _PUBLIC_SAMHI3_WINDOW_WEIGHTS
+    method = request.args.get("method", "")
+    if method not in {"equal", "fixed_pooled", "annual", "rolling_5_year"}:
+        return jsonify({"error": "Unknown weighting method"}), 400
+    try:
+        year = int(request.args.get("year", ""))
+    except ValueError:
+        return jsonify({"error": "Invalid year"}), 400
+    if year not in range(2015, 2026):
+        return jsonify({"error": "Weight comparisons are available for 2015–2025"}), 400
+    if _PUBLIC_SAMHI3_WEIGHT_COMPARISONS is None or _PUBLIC_SAMHI3_WINDOW_WEIGHTS is None:
+        score_path = PUBLIC_SAMHI3_DATA_DIR / "weighting_windows.csv.gz"
+        weight_path = PUBLIC_SAMHI3_DATA_DIR / "weighting_windows_weights.csv"
+        if not score_path.exists() or not weight_path.exists():
+            return jsonify({"error": "Weight comparison data are unavailable"}), 404
+        _PUBLIC_SAMHI3_WEIGHT_COMPARISONS = pd.read_csv(score_path)
+        _PUBLIC_SAMHI3_WINDOW_WEIGHTS = pd.read_csv(weight_path)
+    data = _PUBLIC_SAMHI3_WEIGHT_COMPARISONS
+    rows = data.loc[data["year"].eq(year), ["lsoa11", method]].dropna()
+    weights = _PUBLIC_SAMHI3_WINDOW_WEIGHTS
+    weights = weights.loc[weights["year"].eq(year) & weights["method"].eq(method)]
+    if len(weights) != 3:
+        return jsonify({"error": "Weights are unavailable for this method and year"}), 404
+    scope = _normalise_public_samhi3_scope(request.args.get("scope", "lincolnshire"))
+    areas = _get_public_samhi3_df(scope)
+    areas = areas.loc[areas["year"].eq(year), ["LSOA21CD", "lsoa11"]]
+    expanded = areas.merge(rows, on="lsoa11", validate="many_to_one")
+    return jsonify({
+        "year": year, "method": method,
+        "scores": dict(zip(expanded["LSOA21CD"], expanded[method])),
+        "weights": dict(zip(weights["component"], weights["weight"])),
+        "fit_start": int(weights["fit_start"].iloc[0]),
+        "fit_end": int(weights["fit_end"].iloc[0]),
+    })
+
+
 @app.get("/api/public_samhi3/history")
 def public_samhi3_history_api():
     scope = _normalise_public_samhi3_scope(request.args.get("scope", "lincolnshire"))
@@ -3070,4 +3136,4 @@ def samhi_ml_metrics_api():
 
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5005, debug=False)
+    app.run(host="0.0.0.0", port=5005, debug=True)

@@ -138,6 +138,7 @@
     <div class="control">
       <label style="font-weight:700; font-size:.86rem; display:block; margin-bottom:.35rem;">Map Layer</label>
       <div class="radio-group">
+        <label id="weight_comparison_label"><input id="weight_comparison_mode" type="radio" name="layer_mode" value="weight_comparison"> Weight comparison (2015–2025)</label>
         <label id="proxy_mode_label"><input id="proxy_mode" type="radio" name="layer_mode" value="proxy" checked> SAMHI-3</label>
         <label id="forecast_mode_label"><input id="forecast_mode" type="radio" name="layer_mode" value="forecast"> Model predictions (2017–2027)</label>
         <label id="forecast_error_label"><input id="forecast_error_mode" type="radio" name="layer_mode" value="error"> Forecast error (2017–2025)</label>
@@ -146,6 +147,15 @@
         <label id="comparison_difference_label"><input id="comparison_difference_mode" type="radio" name="layer_mode" value="comparison_difference"> Difference from comparison year</label>
         <label id="comparison_error_label"><input id="comparison_error_mode" type="radio" name="layer_mode" value="comparison_error"> SAMHI-3 vs SAMHI (standardised difference; 2011–2022 only)</label>
       </div>
+      <label for="weight_method" style="display:block; margin-top:.5rem; font-weight:700;">Weights Comparison Method</label>
+      <select id="weight_method" style="width:100%; margin-top:.25rem;">
+        <option value="equal">Equal weights</option>
+        <option value="fixed_pooled">Fixed pooled factor</option>
+        <option value="annual">Annual factor</option>
+        <option value="rolling_5_year">Rolling five-year factor</option>
+      </select>
+      <div id="component_weights" class="proxy-metric" aria-live="polite" style="margin-top:.5rem;">Select the weight comparison layer to see the weights.</div>
+      <div class="muted" style="font-size:.72rem; margin-top:.3rem;">Comparisons use a fixed 2011–2025 reference and complete cases. Depression and DLA/PIP use log transforms. Annual and rolling weights change with the selected year. The fixed reference and pooled model use data through 2025. Forecasts and history use the existing proxy.</div>
       <div class="muted" style="font-size:.72rem; margin-top:.3rem; line-height:1.3;">2017–2022: rolling validation predictions. 2023–2025: model forecasts alongside the proxy calculated from the three components. 2026–2027 projections use component data through 2025; 2027 builds on the 2026 projected score. Comparison-year differences are index points; positive means a higher score, not a clinical judgement of “worse”.</div>
     </div>
     <div class="proxy-metric" id="metric_summary">Loading validation summary...</div>
@@ -201,6 +211,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let fillOpacity = 0.82;
   let selectedAreaCode = null;
   let historyRequestId = 0;
+  let mapRequestId = 0;
   const map = L.map("map", { zoomControl: false, preferCanvas: true }).fitBounds([[52.64022, -0.82065], [53.61637, 0.35797]], { animate:false });
   L.control.zoom({ position:"topleft" }).addTo(map);
   addLumhrBasemap(map, { maxZoom: 18 });
@@ -341,6 +352,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
   function selectedValue(p) {
+    if (state.mode === "weight_comparison") return num(p.weight_comparison);
     if (state.mode === "proxy") return num(p.proxy);
     if (state.mode === "forecast") return num(p[state.model]);
     if (state.mode === "error") { const a=num(p[state.model]), b=num(p.proxy); return a===null||b===null ? null : a-b; }
@@ -350,6 +362,7 @@ document.addEventListener("DOMContentLoaded", () => {
     return num(p.proxy_change);
   }
   function title() {
+    if (state.mode === "weight_comparison") return `Public SAMHI-3 proxy: ${document.querySelector("#weight_method option:checked").textContent}`;
     if (state.mode === "proxy") return "Public SAMHI-3 proxy";
     if (state.mode === "forecast") return `${document.querySelector('#model_select option:checked').textContent} forecast`;
     if (state.mode === "error") return "Forecast error (forecast - proxy)";
@@ -405,7 +418,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const code=feature.properties.LSOA21CD||feature.properties.CODE||""; const p=state.data[code]||{}; const name=p.name||feature.properties.LSOA21NM||code;
     const previous=previousYearTrend(p);
     const previousText=previous ? `${previous.label}: ${num(previous.value)===null ? previous.missing : changeSummary(previous.value)}` : "";
-    layer.bindTooltip(`<strong>${esc(name)}</strong><br><span style="font-size:.74rem;">${esc(code)}</span><hr style="margin:4px 0;border:0;border-top:1px solid #c8d9e2;"><b>${esc(title())}:</b> ${fmt(selectedValue(p))}${previousText ? `<br><b>${esc(previousText)}</b>` : ""}<br><b>${esc(comparisonLabel())}:</b> ${esc(comparisonSummary(p))}`, {sticky:true,className:"lsoa-tooltip"});
+    layer.bindTooltip(`<strong>${esc(name)}</strong><br><span style="font-size:.74rem;">${esc(code)}</span><hr style="margin:4px 0;border:0;border-top:1px solid #c8d9e2;"><b>${esc(title())}:</b> ${fmt(selectedValue(p))}${previousText ? `<br><b>${esc(previousText)}</b>` : ""}${state.mode==="weight_comparison" ? "" : `<br><b>${esc(comparisonLabel())}:</b> ${esc(comparisonSummary(p))}`}`, {sticky:true,className:"lsoa-tooltip"});
     layer.on("click", () => {
       const inspector=document.getElementById("proxy_inspector");
       inspector.style.display="block";
@@ -471,7 +484,19 @@ document.addEventListener("DOMContentLoaded", () => {
       ? `Rolling-origin RMSE: <strong>${Number(metric.mean_rmse).toFixed(3)}</strong>; MAE: <strong>${Number(metric.mean_mae).toFixed(3)}</strong> (${esc(metric.model)}; Public SAMHI-3 history + components)`
       : "No validation summary available for this model.";
   }
+  function updateComponentWeights(comparison) {
+    const names=[["antidep_rate", "Antidepressant prescribing"], ["qof_dep_pct", "QOF depression"], ["dla_pip_calibrated", "DLA/PIP"]];
+    const rows=names.map(([key, name])=>`${name}: ${(comparison.weights[key]*100).toFixed(1)}%`);
+    document.getElementById("component_weights").innerHTML=`<strong>${esc(title())} (${comparison.year})</strong><br>${rows.join("<br>")}<br>${comparison.method === "equal" ? "Reference" : "Weights fitted"} ${comparison.fit_start}–${comparison.fit_end}`;
+  }
   function updateComparisonAvailability() {
+    const weightUnavailable=state.year<2015 || state.year>2025;
+    document.getElementById("weight_comparison_mode").disabled=weightUnavailable;
+    document.getElementById("weight_comparison_label").style.opacity=weightUnavailable ? "0.45" : "1";
+    if(weightUnavailable && state.mode==="weight_comparison") {
+      state.mode="proxy";
+      document.getElementById("proxy_mode").checked=true;
+    }
     const control=document.getElementById("comparison_error_mode");
     const label=document.getElementById("comparison_error_label");
     const unavailable=state.year>2022;
@@ -542,11 +567,21 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   async function load() {
     const status=document.getElementById("status");
+    const requestId=++mapRequestId;
     try {
       status.textContent="Loading Public SAMHI-3 data...";
-    const response=await fetch(`/api/public_samhi3?scope=${state.scope}&year=${state.year}&district=${encodeURIComponent(state.district)}&model=${encodeURIComponent(selectedModelName())}&comparison_year=${state.comparisonYear}`); const payload=await response.json(); if(!response.ok){document.getElementById("status").textContent=payload.error||"Unable to load data";return;}
+    const response=await fetch(`/api/public_samhi3?scope=${state.scope}&year=${state.year}&district=${encodeURIComponent(state.district)}&model=${encodeURIComponent(selectedModelName())}&comparison_year=${state.comparisonYear}`); const payload=await response.json(); if(requestId!==mapRequestId)return; if(!response.ok){document.getElementById("status").textContent=payload.error||"Unable to load data";return;}
     state.data=payload.predictions||{}; const district=document.getElementById("district_select"); const existing=state.district; district.innerHTML=(payload.districts||["All"]).map(d=>`<option value="${esc(d)}">${esc(d)}</option>`).join(""); state.district=(payload.districts||[]).includes(existing)?existing:"All"; district.value=state.district;
     if(!Object.keys(state.data).length) throw new Error("The API returned no LSOA rows for this selection.");
+    if(state.mode==="weight_comparison") {
+      const method=document.getElementById("weight_method").value;
+      const comparisonResponse=await fetch(`/api/public_samhi3/weight_comparison?year=${state.year}&method=${encodeURIComponent(method)}&scope=${encodeURIComponent(state.scope)}`);
+      const comparison=await comparisonResponse.json();
+      if(requestId!==mapRequestId)return;
+      if(!comparisonResponse.ok) throw new Error(comparison.error||"Weight comparison unavailable");
+      Object.entries(state.data).forEach(([code, row])=>{row.weight_comparison=comparison.scores[code] ?? null;});
+      updateComponentWeights(comparison);
+    }
     const metric=payload.metrics?.find(m=>m.model==="ExtraTrees")||payload.metrics?.find(m=>m.model==="BayesianRidge"); document.getElementById("metric_summary").innerHTML=metric?`Rolling-origin RMSE: <strong>${Number(metric.mean_rmse).toFixed(3)}</strong> (${esc(metric.model)}; Public SAMHI-3 history + components)`:`No validation summary available.`;
     state.metrics=payload.metrics||[]; updateMetricSummary();
     document.getElementById("status").textContent=`Loaded ${Object.keys(state.data).length.toLocaleString()} LSOAs. ${payload.meta?.warning||""}`;
@@ -554,6 +589,7 @@ document.addEventListener("DOMContentLoaded", () => {
     render();
     setTimeout(()=>map.invalidateSize(),50);
     } catch(error) {
+      if(requestId!==mapRequestId)return;
       console.error("Public SAMHI-3 map load failed", error);
       status.textContent=`Map error: ${error?.message||error}`;
     }
@@ -563,7 +599,17 @@ document.addEventListener("DOMContentLoaded", () => {
   comparisonYearSelect.addEventListener("change",e=>{state.comparisonYear=Number(e.target.value);load();});
   document.getElementById("district_select").addEventListener("change",e=>{state.district=e.target.value;load();});
   document.getElementById("model_select").addEventListener("change",e=>{state.model=e.target.value;load();updateMetricSummary();loadShap();if(selectedAreaCode)loadAreaHistory(selectedAreaCode);});
-  document.querySelectorAll("input[name='layer_mode']").forEach(r=>r.addEventListener("change",e=>{state.mode=e.target.value;render();}));
+  document.querySelectorAll("input[name='layer_mode']").forEach(r=>r.addEventListener("change",e=>{state.mode=e.target.value;if(state.mode==="weight_comparison")load();else { mapRequestId++; render(); }}));
+  document.getElementById("weight_method").addEventListener("change",()=>{
+    if(state.year<2015 || state.year>2025) {
+      state.year=2025;
+      yearSelect.value="2025";
+      updateComparisonAvailability();
+    }
+    state.mode="weight_comparison";
+    document.getElementById("weight_comparison_mode").checked=true;
+    load();
+  });
   document.getElementById("show_urban").addEventListener("change",e=>{showUrban=e.target.checked;if(state.layer)state.layer.setStyle(style);});
   document.getElementById("show_rural").addEventListener("change",e=>{showRural=e.target.checked;if(state.layer)state.layer.setStyle(style);});
   document.getElementById("layer_opacity").addEventListener("input",e=>{fillOpacity=Number(e.target.value);document.getElementById("layer_opacity_value").textContent=`Opacity: ${fillOpacity.toFixed(2)}`;if(state.layer)state.layer.setStyle(style);});

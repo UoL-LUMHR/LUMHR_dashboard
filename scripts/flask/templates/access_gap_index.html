@@ -31,6 +31,23 @@
       <button class="btn-action-sm" id="btn_reset_need_weights" type="button" title="Reset Need weights equally">↺ Reset Need</button>
       <button class="btn-action-sm" id="btn_reset_access_weights" type="button" title="Reset Access weights equally">↺ Reset Access</button>
     </div>
+    <div class="control">
+      <label for="gap_need_preset"><strong>Need weight comparison</strong></label>
+      <select id="gap_need_preset" style="width:100%; margin-top:.35rem;">
+        <option value="">Choose a Need preset</option>
+        <option value="PCA">PCA</option>
+        <option value="Maximum likelihood factor analysis">One-factor analysis</option>
+        <option value="CRITIC">CRITIC</option>
+        <option value="Equal domains">Equal domains</option>
+      </select>
+      <label for="gap_access_preset" style="display:block; margin-top:.5rem;"><strong>Access weight comparison</strong></label>
+      <select id="gap_access_preset" style="width:100%; margin-top:.35rem;">
+        <option value="">Choose an Access preset</option>
+        <option value="CRITIC">CRITIC</option>
+        <option value="Equal domains">Equal domains</option>
+      </select>
+      <p class="muted" style="font-size:.75rem;">Need statistical weights were fitted across Greater Lincolnshire, Nottinghamshire and Derbyshire. Access statistical weights were fitted across the same expanded area. Equal domains use exploratory groupings.</p>
+    </div>
 
     <details class="control">
       <summary><strong>Method Summary</strong></summary>
@@ -775,11 +792,32 @@
     });
   }
 
+  const needWeightPresets = {"PCA": [10.7, 10.2, 11.4, 21.4, 13.7, 32.5], "Maximum likelihood factor analysis": [4.4, 3.7, 3.9, 57.5, 8.6, 21.7], "CRITIC": [21.1, 21.9, 19.6, 11.2, 18.5, 7.8], "Equal domains": [11.1, 11.1, 11.1, 33.3, 16.7, 16.7]};
+  const accessWeightPresets = {"CRITIC": [8.2, 7.9, 8.2, 8.9, 8.1, 5.1, 7.2, 9.8, 7.4, 16.1, 11.0, 2.2], "Equal domains": [4.0, 4.0, 4.0, 4.0, 4.0, 5.0, 5.0, 5.0, 5.0, 20.0, 20.0, 20.0]};
+
+  function setupWeightPresets() {
+    for (const [selectId, sliders, presets] of [
+      ["gap_need_preset", needSliderIds, needWeightPresets],
+      ["gap_access_preset", accessSliderIds, accessWeightPresets],
+    ]) {
+      document.getElementById(selectId).addEventListener("change", async (event) => {
+        const values = presets[event.target.value];
+        if (!values) return;
+        clearTimeout(mapUpdateTimer);
+        values.forEach((value, index) => { document.getElementById(sliders[index]).value = value; });
+        updateWeightText();
+        await updateMap();
+      });
+    }
+  }
+
   function setupResetWeights() {
+    setupWeightPresets();
     const needBtn = document.getElementById("btn_reset_need_weights");
     if (needBtn) {
       needBtn.addEventListener("click", async () => {
         clearTimeout(mapUpdateTimer);
+        document.getElementById("gap_need_preset").value = "";
         for (const id of needSliderIds) {
           document.getElementById(id).value = "16.7";
         }
@@ -792,11 +830,11 @@
     if (accessBtn) {
       accessBtn.addEventListener("click", async () => {
         clearTimeout(mapUpdateTimer);
+        document.getElementById("gap_access_preset").value = "";
         const equalVal = (100.0 / accessSliderIds.length).toFixed(1);
         for (const id of accessSliderIds) {
           document.getElementById(id).value = equalVal;
         }
-        document.getElementById(accessSliderIds[accessSliderIds.length - 1]).value = (100.0 - (Number(equalVal) * (accessSliderIds.length - 1))).toFixed(1);
         updateWeightText();
         await updateMap();
       });
@@ -847,6 +885,7 @@
 
     for (const id of needSliderIds) {
       document.getElementById(id).addEventListener("input", () => {
+        document.getElementById("gap_need_preset").value = "";
         rebalanceWeights(needSliderIds, id);
         updateWeightText();
         scheduleMapUpdate();
@@ -855,6 +894,7 @@
 
     for (const id of accessSliderIds) {
       document.getElementById(id).addEventListener("input", () => {
+        document.getElementById("gap_access_preset").value = "";
         rebalanceWeights(accessSliderIds, id);
         updateWeightText();
         scheduleMapUpdate();
